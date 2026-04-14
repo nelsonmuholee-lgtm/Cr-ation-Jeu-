@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Respire et avance</title>
+  <style>
+    :root {
+      --bg1: #08111f;
+      --bg2: #120f25;
+      --text: #eef4ff;
+      --muted: #b9c7e6;
+      --accent: #8fd3ff;
+      --accent2: #bca8ff;
+      --good: #aef7d0;
+      --glass: rgba(255, 255, 255, 0.08);
+      --glass-border: rgba(255, 255, 255, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(143, 211, 255, 0.08), transparent 30%),
+        radial-gradient(circle at 80% 30%, rgba(188, 168, 255, 0.08), transparent 28%),
+        linear-gradient(180deg, var(--bg2), var(--bg1));
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    #game {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: none;
+    }
+
+    .ui {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .panel {
+      pointer-events: auto;
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      max-width: 380px;
+      padding: 16px 18px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+    }
+
+    .panel h1 {
+      margin: 0 0 8px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .panel p {
+      margin: 6px 0;
+      color: var(--muted);
+      line-height: 1.45;
+      font-size: 0.96rem;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    button {
+      pointer-events: auto;
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #08111f;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(143, 211, 255, 0.2);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button.secondary {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--glass-border);
+      box-shadow: none;
+    }
+
+    .hud {
+      position: absolute;
+      right: 20px;
+      top: 20px;
+      width: min(320px, calc(100vw - 40px));
+      padding: 14px 16px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+      pointer-events: none;
+    }
+
+    .hud-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 8px 0;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .bar {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .fill {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--good), var(--accent));
+      transition: width 0.25s ease;
+    }
+
+    .bottom {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 20px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-size: 0.95rem;
+      letter-spacing: 0.2px;
+      pointer-events: none;
+      backdrop-filter: blur(10px);
+    }
+
+    .credits {
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: #9db0d4;
+    }
+
+    @media (max-width: 700px) {
+      .panel, .hud {
+        max-width: calc(100vw - 24px);
+        left: 12px;
+        right: 12px;
+      }
+
+      .hud {
+        top: auto;
+        bottom: 76px;
+        width: auto;
+      }
+
+      .panel {
+        top: 12px;
+      }
+
+      .bottom {
+        bottom: 12px;
+        width: calc(100vw - 24px);
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div class="ui">
+    <div class="panel">
+      <h1>Respire et avance</h1>
+      <p><strong>Respire doucement.</strong><br>Suis le cercle.<br>Prends ton temps.</p>
+      <p>Déplace la lumière avec la souris. Reste près de l’anneau lumineux quand il s’agrandit et se rétrécit. Plus tu suis le rythme, plus le monde devient calme et lumineux.</p>
+      <div class="controls">
+        <button id="startBtn">Commencer</button>
+        <button id="resetBtn" class="secondary">Recommencer</button>
+        <button id="soundBtn" class="secondary">Son : activé</button>
+      </div>
+      <div class="credits">Aucun score. Aucun échec. Juste le rythme.</div>
+    </div>
+
+    <div class="hud">
+      <div class="hud-line">
+        <span>Phase</span>
+        <strong id="phaseText">Inspiration</strong>
+      </div>
+      <div class="hud-line">
+        <span>Synchronisation</span>
+        <strong id="syncText">0%</strong>
+      </div>
+      <div class="hud-line">
+        <span>Apaisement</span>
+        <strong id="calmText">0%</strong>
+      </div>
+      <div class="bar">
+        <div class="fill" id="calmFill"></div>
+      </div>
+    </div>
+
+    <div class="bottom" id="bottomText">Approche doucement la lumière du cercle respiratoire.</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const phaseText = document.getElementById("phaseText");
+    const syncText = document.getElementById("syncText");
+    const calmText = document.getElementById("calmText");
+    const calmFill = document.getElementById("calmFill");
+    const bottomText = document.getElementById("bottomText");
+
+    const startBtn = document.getElementById("startBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const soundBtn = document.getElementById("soundBtn");
+
+    let w = 0;
+    let h = 0;
+    let cx = 0;
+    let cy = 0;
+    let lastTime = 0;
+    let running = false;
+
+    const state = {
+      pointerX: 0,
+      pointerY: 0,
+      orbX: 0,
+      orbY: 0,
+      orbVX: 0,
+      orbVY: 0,
+      inhaleDuration: 5.0,
+      exhaleDuration: 5.0,
+      cycleTime: 0,
+      calm: 0,
+      sync: 0,
+      stars: [],
+      particles: [],
+      targets: [],
+      glow: 0,
+      touchedCount: 0,
+      soundEnabled: true,
+      ambientStarted: false
+    };
+
+    function resize() {
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = w + "px";
+      canvas.style.height = h + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      cx = w / 2;
+      cy = h / 2;
+
+      if (!state.orbX && !state.orbY) {
+        state.orbX = cx;
+        state.orbY = cy + 130;
+        state.pointerX = state.orbX;
+        state.pointerY = state.orbY;
+      }
+
+      generateStars();
+    }
+
+    function generateStars() {
+      state.stars = [];
+      const count = Math.floor((w * h) / 18000);
+      for (let i = 0; i < count; i++) {
+        state.stars.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: 0.5 + Math.random() * 2.2,
+          a: 0.08 + Math.random() * 0.35,
+          speed: 0.03 + Math.random() * 0.08
+        });
+      }
+    }
+
+    function resetGame() {
+      state.cycleTime = 0;
+      state.calm = 0;
+      state.sync = 0;
+      state.glow = 0;
+      state.touchedCount = 0;
+      state.targets = [];
+      state.particles = [];
+      state.orbX = cx;
+      state.orbY = cy + 130;
+      state.pointerX = state.orbX;
+      state.pointerY = state.orbY;
+      spawnTargets(3);
+      updateHud();
+    }
+
+    function spawnTargets(n = 1) {
+      for (let i = 0; i < n; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 130 + Math.random() * 180;
+        state.targets.push({
+          x: cx + Math.cos(angle) * dist,
+          y: cy + Math.sin(angle) * dist,
+          r: 11 + Math.random() * 9,
+          pulse: Math.random() * Math.PI * 2,
+          active: true
+        });
+      }
+    }
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function dist(ax, ay, bx, by) {
+      const dx = bx - ax;
+      const dy = by - ay;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    function getBreathData() {
+      const total = state.inhaleDuration + state.exhaleDuration;
+      const t = state.cycleTime % total;
+
+      if (t < state.inhaleDuration) {
+        const p = t / state.inhaleDuration;
+        return {
+          phase: "Inspiration",
+          phaseKey: "inhale",
+          p,
+          radius: lerp(70, 170, easeInOut(p))
+        };
+      }
+
+      const p = (t - state.inhaleDuration) / state.exhaleDuration;
+      return {
+        phase: "Expiration",
+        phaseKey: "exhale",
+        p,
+        radius: lerp(170, 70, easeInOut(p))
+      };
+    }
+
+    function easeInOut(t) {
+      return 0.5 - 0.5 * Math.cos(Math.PI * t);
+    }
+
+    function update(dt) {
+      const breath = getBreathData();
+      state.cycleTime += dt;
+
+      const follow = 0.08;
+      state.orbVX += (state.pointerX - state.orbX) * follow;
+      state.orbVY += (state.pointerY - state.orbY) * follow;
+      state.orbVX *= 0.84;
+      state.orbVY *= 0.84;
+      state.orbX += state.orbVX * dt * 60;
+      state.orbY += state.orbVY * dt * 60;
+
+      const currentRadius = breath.radius;
+      const currentOrbDist = dist(state.orbX, state.orbY, cx, cy);
+      const delta = Math.abs(currentOrbDist - currentRadius);
+
+      let sync = 1 - clamp(delta / 70, 0, 1);
+      sync = Math.pow(sync, 1.4);
+      state.sync = sync;
+
+      if (sync > 0.72) {
+        state.calm += dt * 7.5 * sync;
+        state.glow += dt * 0.6;
+        emitParticles(state.orbX, state.orbY, 1 + Math.floor(sync * 2), true);
+        maybePlayChime(sync);
+      } else {
+        state.calm -= dt * 1.5;
+      }
+
+      state.calm = clamp(state.calm, 0, 100);
+      state.glow = clamp(state.glow, 0, 1);
+
+      for (const star of state.stars) {
+        star.y -= star.speed;
+        if (star.y < -5) {
+          star.y = h + 5;
+          star.x = Math.random() * w;
+        }
+      }
+
+      for (const p of state.particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= dt;
+        p.size *= 0.994;
+      }
+      state.particles = state.particles.filter(p => p.life > 0 && p.size > 0.2);
+
+      updateTargets(dt, breath);
+      updateHud(breath);
+      updateBottomText(breath);
+
+      if (state.calm >= 25 && state.targets.length < 4) spawnTargets(1);
+      if (state.calm >= 55 && state.targets.length < 6) spawnTargets(1);
+      if (state.calm >= 80 && state.targets.length < 8) spawnTargets(1);
+    }
+
+    function updateTargets(dt, breath) {
+      for (const t of state.targets) {
+        t.pulse += dt * 1.5;
+        if (!t.active) continue;
+
+        const d = dist(state.orbX, state.orbY, t.x, t.y);
+        const goodPhase = breath.phaseKey === "exhale";
+        if (d < t.r + 16 && goodPhase) {
+          t.active = false;
+          state.touchedCount += 1;
+          state.calm = clamp(state.calm + 5, 0, 100);
+          for (let i = 0; i < 18; i++) {
+            emitParticles(t.x, t.y, 1, false);
+          }
+          playSoftBell();
+        }
+      }
+
+      state.targets = state.targets.filter(t => t.active);
+      if (state.targets.length < 3) spawnTargets(1);
+    }
+
+    function emitParticles(x, y, count, gentle = false) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const speed = gentle ? 0.15 + Math.random() * 0.55 : 0.4 + Math.random() * 1.1;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(a) * speed,
+          vy: Math.sin(a) * speed,
+          life: 0.8 + Math.random() * 1.4,
+          size: gentle ? 1.8 + Math.random() * 3.6 : 2.8 + Math.random() * 4.8,
+          alpha: gentle ? 0.28 + Math.random() * 0.3 : 0.45 + Math.random() * 0.4
+        });
+      }
+    }
+
+    function updateHud(breath = getBreathData()) {
+      phaseText.textContent = breath.phase;
+      syncText.textContent = Math.round(state.sync * 100) + "%";
+      calmText.textContent = Math.round(state.calm) + "%";
+      calmFill.style.width = state.calm + "%";
+    }
+
+    function updateBottomText(breath) {
+      if (state.calm < 20) {
+        bottomText.textContent = "Approche doucement la lumière du cercle respiratoire.";
+      } else if (state.calm < 50) {
+        bottomText.textContent = breath.phaseKey === "inhale"
+          ? "Inspire lentement. Laisse le cercle s’ouvrir."
+          : "Expire doucement. Relâche les épaules et le ventre.";
+      } else if (state.calm < 80) {
+        bottomText.textContent = "Très bien. Pendant l’expiration, touche les lumières flottantes.";
+      } else {
+        bottomText.textContent = "Tu peux rester ici autant que tu veux. Continue à respirer lentement.";
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, w, h);
+
+      drawBackgroundGlow();
+      drawStars();
+      drawBreathCircle();
+      drawTargets();
+      drawCenterAura();
+      drawParticles();
+      drawOrb();
+    }
+
+    function drawBackgroundGlow() {
+      const gradient = ctx.createRadialGradient(cx, cy, 60, cx, cy, Math.max(w, h) * 0.6);
+      const intensity = 0.12 + state.calm / 180;
+      gradient.addColorStop(0, `rgba(143, 211, 255, ${0.06 + intensity})`);
+      gradient.addColorStop(0.45, `rgba(188, 168, 255, ${0.035 + intensity * 0.35})`);
+      gradient.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    function drawStars() {
+      for (const s of state.stars) {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${s.a + state.calm / 500})`;
+        ctx.fill();
+      }
+    }
+
+    function drawBreathCircle() {
+      const breath = getBreathData();
+      const radius = breath.radius;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      const ringGlow = ctx.createRadialGradient(0, 0, radius - 20, 0, 0, radius + 60);
+      ringGlow.addColorStop(0, "rgba(143, 211, 255, 0)");
+      ringGlow.addColorStop(0.7, `rgba(143, 211, 255, ${0.05 + state.sync * 0.12})`);
+      ringGlow.addColorStop(1, "rgba(143, 211, 255, 0)");
+      ctx.fillStyle = ringGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 60, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(174, 247, 208, ${0.28 + state.sync * 0.35})`;
+      ctx.lineWidth = 3;
+      ctx.shadowBlur = 20;
+      ctx.shadowColor = "rgba(174,247,208,0.5)";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, radius - 12, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(143, 211, 255, ${0.14 + state.sync * 0.22})`;
+      ctx.lineWidth = 1.5;
+      ctx.shadowBlur = 0;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawCenterAura() {
+      const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, 100 + state.calm);
+      g.addColorStop(0, `rgba(255,255,255,${0.18 + state.calm / 350})`);
+      g.addColorStop(0.2, `rgba(143,211,255,${0.08 + state.calm / 450})`);
+      g.addColorStop(1, "rgba(143,211,255,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 100 + state.calm, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawTargets() {
+      for (const t of state.targets) {
+        const pulse = Math.sin(t.pulse) * 0.5 + 0.5;
+        const rr = t.r + pulse * 4;
+
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, rr + 8, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(188,168,255,${0.05 + pulse * 0.08})`;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, rr, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(174,247,208,${0.14 + pulse * 0.12})`;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, rr * 0.45, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${0.4 + pulse * 0.2})`;
+        ctx.fill();
+      }
+    }
+
+    function drawParticles() {
+      for (const p of state.particles) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(174,247,208,${p.alpha * Math.min(1, p.life)})`;
+        ctx.fill();
+      }
+    }
+
+    function drawOrb() {
+      const grd = ctx.createRadialGradient(state.orbX, state.orbY, 2, state.orbX, state.orbY, 28);
+      grd.addColorStop(0, "rgba(255,255,255,1)");
+      grd.addColorStop(0.25, "rgba(174,247,208,0.95)");
+      grd.addColorStop(0.7, "rgba(143,211,255,0.5)");
+      grd.addColorStop(1, "rgba(143,211,255,0)");
+
+      ctx.beginPath();
+      ctx.arc(state.orbX, state.orbY, 28, 0, Math.PI * 2);
+      ctx.fillStyle = grd;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(state.orbX, state.orbY, 9, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.95)";
+      ctx.fill();
+    }
+
+    function loop(ts) {
+      if (!lastTime) lastTime = ts;
+      const dt = Math.min(0.033, (ts - lastTime) / 1000);
+      lastTime = ts;
+
+      if (running) {
+        update(dt);
+      }
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    canvas.addEventListener("mousemove", (e) => {
+      state.pointerX = e.clientX;
+      state.pointerY = e.clientY;
+    });
+
+    canvas.addEventListener("touchstart", handleTouch, { passive: false });
+    canvas.addEventListener("touchmove", handleTouch, { passive: false });
+
+    function handleTouch(e) {
+      e.preventDefault();
+      const t = e.touches[0];
+      if (!t) return;
+      state.pointerX = t.clientX;
+      state.pointerY = t.clientY;
+    }
+
+    startBtn.addEventListener("click", async () => {
+      running = true;
+      if (state.soundEnabled) {
+        await initAudio();
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      resetGame();
+    });
+
+    soundBtn.addEventListener("click", async () => {
+      state.soundEnabled = !state.soundEnabled;
+      soundBtn.textContent = state.soundEnabled ? "Son : activé" : "Son : coupé";
+
+      if (state.soundEnabled) {
+        await initAudio();
+      } else {
+        stopAudio();
+      }
+    });
+
+    let audioCtx = null;
+    let masterGain = null;
+    let drone1 = null;
+    let drone2 = null;
+    let lfo = null;
+    let lfoGain = null;
+    let lastChimeAt = 0;
+
+    async function initAudio() {
+      if (!state.soundEnabled) return;
+      if (audioCtx && audioCtx.state === "running") return;
+
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.04;
+      masterGain.connect(audioCtx.destination);
+
+      drone1 = audioCtx.createOscillator();
+      drone1.type = "sine";
+      drone1.frequency.value = 174;
+
+      drone2 = audioCtx.createOscillator();
+      drone2.type = "triangle";
+      drone2.frequency.value = 261.63;
+
+      const gain1 = audioCtx.createGain();
+      gain1.gain.value = 0.16;
+      const gain2 = audioCtx.createGain();
+      gain2.gain.value = 0.08;
+
+      lfo = audioCtx.createOscillator();
+      lfo.type = "sine";
+      lfo.frequency.value = 0.1;
+
+      lfoGain = audioCtx.createGain();
+      lfoGain.gain.value = 0.03;
+
+      lfo.connect(lfoGain);
+      lfoGain.connect(gain1.gain);
+
+      drone1.connect(gain1);
+      drone2.connect(gain2);
+      gain1.connect(masterGain);
+      gain2.connect(masterGain);
+
+      drone1.start();
+      drone2.start();
+      lfo.start();
+
+      state.ambientStarted = true;
+    }
+
+    function stopAudio() {
+      try {
+        if (drone1) drone1.stop();
+        if (drone2) drone2.stop();
+        if (lfo) lfo.stop();
+      } catch (_) {}
+
+      drone1 = null;
+      drone2 = null;
+      lfo = null;
+      lfoGain = null;
+
+      if (audioCtx) {
+        audioCtx.close();
+      }
+      audioCtx = null;
+      masterGain = null;
+      state.ambientStarted = false;
+    }
+
+    function maybePlayChime(sync) {
+      const now = performance.now();
+      if (!audioCtx || !state.soundEnabled) return;
+      if (sync < 0.9) return;
+      if (now - lastChimeAt < 1800) return;
+      lastChimeAt = now;
+      playSoftChime(523.25, 0.18);
+    }
+
+    function playSoftChime(freq, volume) {
+      if (!audioCtx || !masterGain) return;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+
+      gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(volume, audioCtx.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 1.5);
+
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 1.6);
+    }
+
+    function playSoftBell() {
+      if (!audioCtx || !state.soundEnabled) return;
+      playSoftChime(392.0, 0.16);
+      setTimeout(() => {
+        if (audioCtx && state.soundEnabled) playSoftChime(523.25, 0.12);
+      }, 120);
+    }
+
+    window.addEventListener("resize", resize);
+
+    resize();
+    resetGame();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
